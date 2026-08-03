@@ -106,7 +106,7 @@ jobs:
       # The cache key includes rubocop config + Gemfile.lock so it invalidates
       # when deps or config change.
       - name: Prepare RuboCop cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         env:
           DEPENDENCIES_HASH: ${{ hashFiles('.ruby-version', '**/.rubocop.yml', 'Gemfile.lock') }}
         with:
