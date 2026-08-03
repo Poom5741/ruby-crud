@@ -1,0 +1,127 @@
+<%# admin/posts/_form.html.erb — Shared form partial for new and edit post actions.
+  #
+  # FORM_WITH EXPLAINED:
+  # `form_with(model: [:admin, post])` does two things:
+  # 1. Generates the correct URL based on whether the record is new or persisted:
+  #    - New record (post.new_record?): POST to /admin/posts
+  #    - Existing record: PATCH to /admin/posts/:id
+  # 2. The `[:admin, post]` array tells Rails to use namespaced route helpers
+  #    (admin_posts_path, admin_post_path) instead of the public ones.
+  #
+  # PARTIAL LOCALS:
+  # The `post` local variable is passed in from the parent view:
+  #   <%= render 'form', post: @post %>
+  # Locals are preferred over instance variables in partials for reusability.
+%>
+<%= form_with(model: [:admin, post], class: 'space-y-6') do |f| %>
+  <%# Display validation errors above the form if any exist.
+    # `post.errors.any?` checks if there are validation failures.
+    # This is shown after a failed save attempt.
+  %>
+  <% if post.errors.any? %>
+    <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+      <h3 class="text-sm font-medium text-red-800 mb-2">
+        <%= pluralize(post.errors.count, 'error') %> prevented this post from saving:
+      </h3>
+      <ul class="list-disc list-inside space-y-1">
+        <% post.errors.full_messages.each do |message| %>
+          <li class="text-sm text-red-700"><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <div class="grid grid-cols-1 gap-6">
+    <%# Title field %>
+    <div>
+      <%= f.label :title, class: 'block text-sm font-medium text-gray-700 mb-1' %>
+      <%= f.text_field :title,
+                       class: 'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent',
+                       placeholder: 'Enter post title' %>
+    </div>
+
+    <%# Body field — textarea for multi-line content %>
+    <div>
+      <%= f.label :body, class: 'block text-sm font-medium text-gray-700 mb-1' %>
+      <%= f.text_area :body,
+                      rows: 12,
+                      class: 'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent font-mono',
+                      placeholder: 'Write your post content here...' %>
+    </div>
+
+    <%# Status select — choose draft or published %>
+    <div>
+      <%= f.label :status, class: 'block text-sm font-medium text-gray-700 mb-1' %>
+      <%# Post.statuses returns { "draft" => 0, "published" => 1 }
+        # We map it to [["Draft", "draft"], ["Published", "published"]] for the select options.
+        # The first element is the displayed label, the second is the submitted value.
+      %>
+      <%= f.select :status,
+                   Post.statuses.keys.map { |s| [s.capitalize, s] },
+                   {},
+                   class: 'rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500' %>
+    </div>
+
+    <%# Category checkboxes — many-to-many relationship
+      #
+      # collection_check_boxes EXPLAINED:
+      # `collection_check_boxes(:category_ids, @categories, :id, :name)` generates:
+      # - Input name: post[category_ids][]  (array parameter)
+      # - One checkbox per category in @categories
+      # - Checkbox value: category.id (what gets saved)
+      # - Checkbox label: category.name (what the user sees)
+      # - Checked state: true if post.category_ids includes category.id
+      #
+      # This handles the many-to-many (has_many :through) relationship natively.
+      # When the form submits, `category_ids: [1, 3, 5]` replaces all existing categorizations.
+    %>
+    <% if @categories.any? %>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Categories</label>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <%= f.collection_check_boxes(:category_ids, @categories, :id, :name) do |cb| %>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <%= cb.check_box class: 'rounded border-gray-300 text-indigo-600 focus:ring-indigo-500' %>
+              <span class="text-sm text-gray-700"><%= cb.text %></span>
+            </label>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+
+    <%# Featured image upload
+      #
+      # file_field generates <input type="file">.
+      # Active Storage processes the uploaded file and stores it.
+      # The form needs multipart: true to send file data — Rails sets this automatically
+      # when the form includes a file_field.
+      #
+      # CURRENT IMAGE DISPLAY:
+      # If the post already has an image (edit form), we show the current image
+      # and let the admin replace it or keep it.
+    %>
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Featured Image</label>
+
+      <% if post.featured_image.attached? %>
+        <div class="mb-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
+          <p class="text-xs text-gray-500 mb-2">Current image:</p>
+          <%= image_tag post.featured_image, class: 'max-h-32 rounded object-cover' %>
+        </div>
+      <% end %>
+
+      <%= f.file_field :featured_image,
+                       accept: 'image/png,image/jpeg,image/webp',
+                       class: 'block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer' %>
+      <p class="mt-1 text-xs text-gray-400">PNG, JPEG, or WebP up to 5MB</p>
+    </div>
+  </div>
+
+  <%# Form submit buttons %>
+  <div class="flex items-center gap-3 pt-4 border-t border-gray-200">
+    <%= f.submit post.new_record? ? 'Create Post' : 'Update Post',
+                 class: 'px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-colors cursor-pointer' %>
+    <%= link_to 'Cancel', admin_posts_path,
+                class: 'px-4 py-2 text-sm text-gray-600 hover:text-gray-900 transition-colors' %>
+  </div>
+<% end %>

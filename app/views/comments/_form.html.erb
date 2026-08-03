@@ -1,0 +1,44 @@
+<%# _form.html.erb — Comment submission form
+  #
+  # form_with(model: [post, comment]) generates a form that:
+  # - Uses the POST method (new comment)
+  # - Routes to /posts/:post_slug/comments (nested resource path)
+  # - Sets data-turbo="true" by default (Turbo intercepts the submission)
+  #
+  # WHY [post, comment] ARRAY?
+  # For nested resources, Rails needs BOTH the parent and child to build the URL.
+  # [post, comment] → POST /posts/:post_slug/comments
+  # vs [comment] alone → would try to POST /comments (wrong!)
+  #
+  # THE id="comment-form" ALLOWS TURBO STREAM TO REPLACE IT:
+  # After a successful submission, the Turbo Stream response replaces this
+  # div with a fresh empty form (clearing the text area).
+%>
+<div id="comment-form" class="mt-6">
+  <% if user_signed_in? %>
+    <%= form_with(model: [post, comment], class: 'space-y-3') do |f| %>
+      <% if comment.errors.any? %>
+        <div class="bg-red-50 border border-red-200 rounded-lg p-3">
+          <ul class="text-red-600 text-sm list-disc list-inside">
+            <% comment.errors.full_messages.each do |msg| %>
+              <li><%= msg %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <%= f.text_area :body,
+                      placeholder: 'Share your thoughts...',
+                      class: 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent',
+                      rows: 3 %>
+
+      <%= f.submit 'Post Comment',
+                   class: 'bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg cursor-pointer transition-colors' %>
+    <% end %>
+  <% else %>
+    <p class="text-gray-500 text-sm">
+      <%= link_to 'Sign in', new_user_session_path, class: 'text-indigo-600 hover:underline' %>
+      to leave a comment.
+    </p>
+  <% end %>
+</div>

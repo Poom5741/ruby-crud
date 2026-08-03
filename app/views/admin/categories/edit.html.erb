@@ -1,0 +1,8 @@
+<% content_for :page_title, 'Edit Category' %>
+<% content_for :page_subtitle, @category.name %>
+
+<div class="max-w-xl">
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8">
+    <%= render 'form', category: @category %>
+  </div>
+</div>

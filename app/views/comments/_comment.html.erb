@@ -1,0 +1,30 @@
+<%# _comment.html.erb — Single comment partial
+  #
+  # WHY PARTIALS?
+  # Partials promote DRY (Don't Repeat Yourself) in views.
+  # This comment partial is used in:
+  # 1. posts/show.html.erb (renders the full list with `render @comments`)
+  # 2. comments/create.turbo_stream.erb (renders the new comment after creation)
+  # Using a partial means the comment HTML is defined in ONE place.
+  #
+  # PARTIAL NAMING CONVENTION:
+  # Files starting with _ are partials. Rails auto-strips the underscore
+  # when referencing: `render 'comments/comment'` or `render comment`.
+  # `render @comment` automatically finds _comment.html.erb based on class name.
+%>
+<div id="<%= dom_id(comment) %>" class="border-b border-gray-100 py-4">
+  <div class="flex items-start gap-3">
+    <%# User avatar placeholder — initials in a colored circle %>
+    <div class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center flex-shrink-0">
+      <span class="text-white text-sm font-medium"><%= comment.user.name.first.upcase %></span>
+    </div>
+
+    <div class="flex-1">
+      <div class="flex items-center gap-2 mb-1">
+        <span class="font-medium text-gray-900 text-sm"><%= comment.user.name %></span>
+        <span class="text-gray-400 text-xs"><%= time_ago_in_words(comment.created_at) %> ago</span>
+      </div>
+      <p class="text-gray-700 text-sm leading-relaxed"><%= comment.body %></p>
+    </div>
+  </div>
+</div>

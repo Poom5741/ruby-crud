@@ -1,0 +1,29 @@
+<%# Turbo Stream response for comment creation
+  #
+  # WHY TURBO STREAMS?
+  # Traditional Rails: POST /posts/:slug/comments → save → redirect → full page reload
+  # With Turbo Streams: POST → save → return an HTML fragment → append to page
+  #
+  # The turbo_stream.append action:
+  # 1. Finds the DOM element with id="comments" on the current page
+  # 2. Appends the rendered _comment partial inside it
+  # 3. No page reload! The new comment appears instantly.
+  #
+  # TURBO STREAM ACTIONS:
+  # - append: add content after last child of target
+  # - prepend: add content before first child of target
+  # - replace: replace the entire target element
+  # - update: replace only the content inside target
+  # - remove: delete the target element
+  #
+  # This response is ONLY sent when the request format is :turbo_stream
+  # (which Turbo sets automatically for forms with data-turbo="true" or default forms).
+%>
+<%= turbo_stream.append 'comments' do %>
+  <%= render @comment %>
+<% end %>
+
+<%# Also clear the comment form input after successful submission %>
+<%= turbo_stream.replace 'comment-form' do %>
+  <%= render 'comments/form', post: @post, comment: Comment.new %>
+<% end %>

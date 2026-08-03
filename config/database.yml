@@ -1,0 +1,47 @@
+# PostgreSQL database configuration for Rails
+#
+# WHY DATABASE_URL?
+# Rather than specifying host/username/password/database separately,
+# the DATABASE_URL environment variable contains the full connection string.
+# This is the 12-factor app approach: configuration lives in the environment,
+# not in code. In Docker, DATABASE_URL is set in docker-compose.yml.
+# In production (Heroku, Railway, Render, etc.), the host sets DATABASE_URL automatically.
+#
+# URL FORMAT: postgres://USER:PASSWORD@HOST:PORT/DATABASE_NAME
+# In Docker Compose, 'db' is the service name — Docker's internal DNS
+# resolves it to the PostgreSQL container's IP address.
+#
+# PRECEDENCE: If DATABASE_URL is set, Rails merges it on top of this file.
+# The 'url:' key takes priority over individual host/username/password settings.
+
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  # Rails uses a connection pool to reuse database connections.
+  # RAILS_MAX_THREADS controls how many threads (and connections) Puma uses.
+  # Default is 5. Each Puma thread needs its own DB connection.
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+
+development:
+  <<: *default
+  # DATABASE_URL from environment overrides this database name.
+  # docker-compose.yml sets DATABASE_URL=postgres://postgres:password@db:5432/ruby_crud_development
+  database: ruby_crud_development
+  url: <%= ENV["DATABASE_URL"] %>
+
+# The test database is SEPARATE from development to prevent test data from
+# contaminating your development data (and vice versa).
+# RSpec runs tests against this database; each test wraps in a transaction
+# that gets rolled back, keeping the database clean between test runs.
+test:
+  <<: *default
+  database: ruby_crud_test
+  # For test, derive the URL from DATABASE_URL but override the database name
+  url: <%= ENV["DATABASE_URL"]&.gsub("ruby_crud_development", "ruby_crud_test") %>
+
+# Production should never use a hardcoded password — always use env vars.
+# Your production host (Heroku, Render, Railway, etc.) injects DATABASE_URL automatically.
+production:
+  <<: *default
+  database: ruby_crud_production
+  url: <%= ENV["DATABASE_URL"] %>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<%# application.html.erb — The main layout wrapper for all public pages
+  #
+  # LAYOUTS in Rails:
+  # Layouts wrap the content of specific views. The `yield` keyword renders
+  # the view template inside the layout. This prevents repeating the navigation,
+  # header, and footer in every view.
+  #
+  # TURBO DRIVE:
+  # Hotwire/Turbo intercepts link clicks and replaces only the <body> content.
+  # This makes navigation feel instant (SPA-like) without a JavaScript framework.
+  # The `data-turbo-track: "reload"` on stylesheet_link_tag ensures the page
+  # does a full reload if assets change (e.g., after a deploy).
+%>
+<html>
+  <head>
+    <title><%= content_for(:title) || "Rails Blog" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="application-name" content="Rails Blog">
+    <meta name="mobile-web-app-capable" content="yes">
+    <%# csrf_meta_tags: outputs CSRF token in meta tags.
+      # Rails uses this token to protect against Cross-Site Request Forgery attacks.
+      # Turbo/Ajax reads the token from these tags for non-GET requests.
+    %>
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <%= yield :head %>
+
+    <link rel="icon" href="/icon.png" type="image/png">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon.png">
+
+    <%# stylesheet_link_tag loads CSS files via Propshaft (the Rails 8 asset pipeline).
+      # "tailwind" → loads app/assets/builds/tailwind.css (compiled by tailwindcss-rails).
+      # :app → loads the default application stylesheet entry point.
+      # WHY TWO LINK TAGS?
+      # Tailwind CSS is compiled separately (via `rails tailwindcss:build` or the :watch process).
+      # The `:app` entry point can include additional non-Tailwind styles if needed.
+      # data-turbo-track: "reload" tells Turbo to force a full page reload when CSS changes
+      # (prevents stale styles after deploys or Tailwind rebuilds).
+    %>
+    <%= stylesheet_link_tag "tailwind", "data-turbo-track": "reload" %>
+    <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
+
+    <%# javascript_importmap_tags loads JavaScript via Import Maps (no webpack/bundler needed).
+      # This loads:
+      #   - The importmap defined in config/importmap.rb
+      #   - Turbo (SPA-like navigation — intercepts links and form submissions)
+      #   - Stimulus (lightweight JS framework for behavioral controllers)
+      # Without this tag, Hotwire features (Turbo Streams, Stimulus controllers) won't work.
+    %>
+    <%= javascript_importmap_tags %>
+  </head>
+
+  <body class="bg-gray-50 min-h-screen">
+    <%# Navigation bar %>
+    <nav class="bg-white border-b border-gray-100 shadow-sm sticky top-0 z-50">
+      <div class="max-w-6xl mx-auto px-4">
+        <div class="flex items-center justify-between h-16">
+          <%# Logo / brand %>
+          <div class="flex items-center gap-6">
+            <%= link_to 'Rails Blog', root_path, class: 'text-xl font-bold text-indigo-600 hover:text-indigo-700 transition-colors' %>
+            <%= link_to 'Posts', posts_path, class: 'text-sm text-gray-600 hover:text-gray-900 transition-colors' %>
+          </div>
+
+          <%# Auth navigation — conditional based on sign-in status
+            # user_signed_in? is provided by Devise
+            # current_user returns the authenticated User object (or nil)
+          %>
+          <div class="flex items-center gap-3">
+            <% if user_signed_in? %>
+              <span class="text-sm text-gray-600">
+                Hello, <span class="font-medium text-gray-900"><%= current_user.name %></span>
+              </span>
+
+              <% if current_user.admin? %>
+                <%= link_to 'Admin', admin_root_path,
+                            class: 'text-sm text-indigo-600 hover:text-indigo-700 font-medium transition-colors' %>
+              <% end %>
+
+              <%# WHY button_to NOT link_to for sign out?
+                # Sign out requires a DELETE HTTP request (Devise default).
+                # link_to generates an <a> tag — browsers only send GET via links.
+                # button_to generates a <form> with a submit button, which CAN send DELETE.
+                # Rails 8 + Turbo dropped rails-ujs (which used to handle data-method="delete" on links).
+                # Without rails-ujs, link_to method: :delete doesn't work anymore.
+                # button_to is the Rails 8 idiomatic way to do non-GET navigation.
+              %>
+              <%= button_to 'Sign out', destroy_user_session_path,
+                            method: :delete,
+                            class: 'text-sm text-gray-600 hover:text-red-600 transition-colors bg-transparent border-none cursor-pointer p-0' %>
+            <% else %>
+              <%= link_to 'Sign in', new_user_session_path,
+                          class: 'text-sm text-gray-600 hover:text-gray-900 transition-colors' %>
+              <%= link_to 'Sign up', new_user_registration_path,
+                          class: 'text-sm bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg transition-colors' %>
+            <% end %>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <%# Flash messages — shown when a controller does redirect_to ..., notice: "..." %>
+    <% flash.each do |type, message| %>
+      <%# Map Rails flash types to Tailwind color classes %>
+      <% flash_class = type == 'notice' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800' %>
+      <div class="<%= flash_class %> border-b px-4 py-3 text-sm text-center">
+        <%= message %>
+      </div>
+    <% end %>
+
+    <%# Main content area — `yield` is replaced by the specific view template %>
+    <main class="min-h-screen">
+      <%= yield %>
+    </main>
+
+    <%# Footer %>
+    <footer class="bg-white border-t border-gray-100 mt-16 py-8">
+      <div class="max-w-6xl mx-auto px-4 text-center text-sm text-gray-400">
+        <p>Rails Blog — Built with Ruby on Rails 8, Tailwind CSS, and Hotwire</p>
+        <p class="mt-1">
+          An educational project demonstrating Rails architecture patterns.
+          <%= link_to 'Source code', '#', class: 'text-indigo-500 hover:underline' %>
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

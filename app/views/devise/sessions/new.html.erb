@@ -1,0 +1,68 @@
+<%# Devise Sign In page — styled with Tailwind CSS
+  #
+  # FORM_FOR vs FORM_WITH:
+  # Devise uses form_for (older Rails convention) instead of form_with.
+  # Both generate HTML forms, but form_for binds to a specific Active Record object.
+  # Devise's generators create form_for templates — we keep that convention here.
+  #
+  # resource: The Devise model instance (User.new for sign in)
+  # resource_name: The symbol :user (used for route helpers)
+  # session_path: POST /users/sign_in (Devise route)
+%>
+<div class="min-h-[80vh] flex items-center justify-center px-4 py-12">
+  <div class="w-full max-w-md">
+    <%# Card container %>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
+      <%# Header %>
+      <div class="text-center mb-8">
+        <h2 class="text-2xl font-bold text-gray-900">Welcome back</h2>
+        <p class="text-sm text-gray-500 mt-1">Sign in to your account</p>
+      </div>
+
+      <%= form_for(resource, as: resource_name, url: session_path(resource_name)) do |f| %>
+        <div class="space-y-5">
+          <%# Email field %>
+          <div>
+            <%= f.label :email, class: 'block text-sm font-medium text-gray-700 mb-1' %>
+            <%= f.email_field :email,
+                              autofocus: true,
+                              autocomplete: "email",
+                              placeholder: "you@example.com",
+                              class: 'w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400' %>
+          </div>
+
+          <%# Password field %>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <%= f.label :password, class: 'block text-sm font-medium text-gray-700' %>
+              <%= link_to "Forgot password?", new_password_path(resource_name),
+                          class: 'text-xs text-indigo-600 hover:text-indigo-500 transition-colors' %>
+            </div>
+            <%= f.password_field :password,
+                                 autocomplete: "current-password",
+                                 placeholder: "Enter your password",
+                                 class: 'w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder-gray-400' %>
+          </div>
+
+          <%# Remember me checkbox %>
+          <% if devise_mapping.rememberable? %>
+            <div class="flex items-center gap-2">
+              <%= f.check_box :remember_me,
+                              class: 'rounded border-gray-300 text-indigo-600 focus:ring-indigo-500' %>
+              <%= f.label :remember_me, class: 'text-sm text-gray-600 select-none cursor-pointer' %>
+            </div>
+          <% end %>
+
+          <%# Submit button %>
+          <div>
+            <%= f.submit "Sign in",
+                         class: 'w-full px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500' %>
+          </div>
+        </div>
+      <% end %>
+
+      <%# Shared links (sign up, etc.) %>
+      <%= render "devise/shared/links" %>
+    </div>
+  </div>
+</div>

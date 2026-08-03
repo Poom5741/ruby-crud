@@ -1,0 +1,15 @@
+# Procfile.dev — process definitions for development (run by bin/dev via Foreman)
+#
+# WHY TWO PROCESSES?
+# Rails serves your app, but Tailwind CSS v4 needs a watch process that monitors
+# your view files for new CSS classes and recompiles the CSS bundle on-the-fly.
+# Without the watcher, adding a new Tailwind class (e.g., 'text-red-500') won't
+# appear in the browser until you manually run 'rails tailwindcss:build'.
+#
+# Foreman reads this file and starts both processes together. When you press Ctrl+C,
+# Foreman sends SIGTERM to both processes and shuts them down cleanly.
+#
+# ADDING MORE PROCESSES: You can add worker processes here too, e.g.:
+#   worker: bundle exec sidekiq
+web: bin/rails server -b 0.0.0.0 -p 3000
+css: bin/rails tailwindcss:watch

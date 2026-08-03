@@ -1,0 +1,75 @@
+# Docker Compose orchestrates multiple services that work together.
+# WHY DOCKER COMPOSE?
+# Running 'rails server' alone requires a database. Docker Compose lets us
+# define all services (Rails app + PostgreSQL) and their relationships
+# in a single file, starting them all with one command: 'docker compose up'.
+
+services:
+  # ============================================================
+  # Database service: PostgreSQL 16
+  # ============================================================
+  db:
+    image: postgres:16
+    # Named volumes persist data between 'docker compose down' calls.
+    # Without a volume, all database data is lost when the container stops.
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_PASSWORD: password
+      POSTGRES_USER: postgres
+      POSTGRES_DB: ruby_crud_development
+    # Health check: Docker checks if PostgreSQL is ready before starting the
+    # 'web' service. This prevents Rails from crashing on startup because the
+    # DB isn't ready yet. 'pg_isready' is PostgreSQL's built-in readiness probe.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ============================================================
+  # Web service: Rails application
+  # ============================================================
+  web:
+    # Build from our Dockerfile in the current directory
+    build: .
+    # Map host port 3000 to container port 3000.
+    # Format: "HOST_PORT:CONTAINER_PORT"
+    # After 'docker compose up', access the app at http://localhost:3000
+    ports:
+      - "3000:3000"
+    # depends_on with condition: service_healthy waits until the healthcheck
+    # passes before starting Rails. Just 'depends_on: db' only waits for the
+    # container to START, not for PostgreSQL to be READY — which causes race conditions.
+    depends_on:
+      db:
+        condition: service_healthy
+    # Mount the project directory as a volume.
+    # WHY? This enables live code reloading in development.
+    # Without this, every code change requires a full 'docker compose build'.
+    # With this mount, code changes are immediately visible inside the container.
+    # The container filesystem is overwritten at /rails with our local files.
+    volumes:
+      - .:/rails
+      # Prevent the host's bundled gems from overwriting the container's gems
+      - bundle_cache:/usr/local/bundle
+    environment:
+      # DATABASE_URL tells Rails how to connect to PostgreSQL.
+      # Format: postgres://USER:PASSWORD@HOST:PORT/DB_NAME
+      # 'db' is the service name — Docker Compose creates an internal DNS
+      # entry so 'db' resolves to the PostgreSQL container's IP address.
+      DATABASE_URL: postgres://postgres:password@db:5432/ruby_crud_development
+      RAILS_ENV: development
+    # Start Rails server. Tailwind CSS is compiled via 'rails tailwindcss:build'
+    # when files change. In development, you can run 'bin/dev' locally or via
+    # 'docker compose run --rm web bin/dev' to get the Tailwind watcher.
+    # Note: 'bin/dev' with foreman + tailwindcss:watch requires a TTY which
+    # docker compose up -d doesn't provide; use this simpler command for
+    # background service mode (CSS is precompiled in the image).
+    command: bin/rails server -b 0.0.0.0
+
+# Named volumes are managed by Docker and persist between container restarts.
+# 'docker compose down -v' removes volumes (and all data) — use with caution.
+volumes:
+  postgres_data:
+  bundle_cache:

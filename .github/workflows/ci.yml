@@ -1,0 +1,164 @@
+# .github/workflows/ci.yml — GitHub Actions Continuous Integration
+#
+# PURPOSE:
+# CI runs automatically on every push and pull request to verify the codebase
+# is healthy. If CI passes, you can merge with confidence. If CI fails, you
+# know exactly what broke before it reaches production.
+#
+# HOW GITHUB ACTIONS WORKS:
+# - "workflow" = this file (a set of jobs to run)
+# - "job" = a group of steps running on one machine (e.g., ubuntu-latest)
+# - "step" = a single command or reusable action (uses: or run:)
+# - "service" = a Docker container that runs alongside the job (e.g., postgres)
+# - "matrix" = run the same job with different configurations (not used here)
+#
+# JOBS IN THIS WORKFLOW:
+# 1. test       — runs RSpec against a real Postgres database
+# 2. lint       — runs RuboCop for code style (with result caching)
+# 3. scan_ruby  — Brakeman (static security analysis for Rails)
+# 4. scan_js    — importmap audit (JS dependency vulnerability scanning)
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  # ============================================================
+  # Job 1: RSpec Tests
+  # ============================================================
+  # Spins up a Postgres service container alongside the test runner.
+  # Service containers are Docker containers that GitHub Actions manages;
+  # they start before the job steps and stop after.
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      # postgres service container — same version as our docker-compose.yml
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: ruby_crud_test
+        ports:
+          - '5432:5432'
+        # Health check: wait until postgres is ready before running steps.
+        # Without this, the database might not be accepting connections when
+        # our app tries to connect, causing flaky CI failures.
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # DATABASE_URL overrides config/database.yml for the test environment.
+      # The URL format: postgres://user:password@host:port/database
+      DATABASE_URL: postgres://postgres:password@localhost:5432/ruby_crud_test
+      RAILS_ENV: test
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # ruby/setup-ruby installs the Ruby version from .ruby-version (or Gemfile).
+      # bundler-cache: true caches installed gems between runs (speeds up CI).
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+
+      # Load the schema instead of running migrations for speed.
+      # db:schema:load is faster than db:migrate and more reliable in CI
+      # (migrations can have temporary inconsistencies during development).
+      - name: Set up database
+        run: bundle exec rails db:schema:load
+
+      # Run the full test suite. RSpec exits with code 0 on success, non-0 on failure.
+      # GitHub Actions marks the step failed when the exit code is non-0.
+      - name: Run tests
+        run: bundle exec rspec
+
+  # ============================================================
+  # Job 2: RuboCop Linting
+  # ============================================================
+  lint:
+    runs-on: ubuntu-latest
+
+    env:
+      # Store RuboCop cache in tmp/ so it persists between CI runs via cache action.
+      RUBOCOP_CACHE_ROOT: tmp/rubocop
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+
+      # Cache RuboCop results so unchanged files aren't re-analysed on every run.
+      # The cache key includes rubocop config + Gemfile.lock so it invalidates
+      # when deps or config change.
+      - name: Prepare RuboCop cache
+        uses: actions/cache@v4
+        env:
+          DEPENDENCIES_HASH: ${{ hashFiles('.ruby-version', '**/.rubocop.yml', 'Gemfile.lock') }}
+        with:
+          path: ${{ env.RUBOCOP_CACHE_ROOT }}
+          key: rubocop-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-${{ github.ref_name == github.event.repository.default_branch && github.run_id || 'default' }}
+          restore-keys: |
+            rubocop-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-
+
+      # -f github formats output as GitHub Actions annotations (inline PR comments).
+      - name: Lint code for consistent style
+        run: bundle exec rubocop -f github
+
+  # ============================================================
+  # Job 3: Ruby Security Scan (Brakeman)
+  # ============================================================
+  # Brakeman is a static analysis tool that scans Rails source code for
+  # security vulnerabilities (SQL injection, XSS, CSRF, etc.) without
+  # running the app. It's fast and catches common Rails security mistakes.
+  scan_ruby:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+
+      - name: Scan for Rails security vulnerabilities
+        run: bundle exec brakeman --no-pager
+
+  # ============================================================
+  # Job 4: JavaScript Dependency Audit
+  # ============================================================
+  # importmap audit checks JavaScript dependencies (via import maps) against
+  # the npm advisory database for known CVEs. Rails 8 uses import maps by
+  # default instead of webpack/bundler, so bin/importmap handles JS auditing.
+  scan_js:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+
+      - name: Scan JavaScript dependencies for vulnerabilities
+        run: bin/importmap audit

@@ -1,0 +1,83 @@
+<%# posts/show.html.erb — Individual post page
+  #
+  # @post: Published Post record loaded by PostsController#show
+  # @comments: Post's comments, eager-loaded with users, ordered recent first
+  # @comment: Empty Comment for the form
+%>
+<div class="max-w-3xl mx-auto px-4 py-8">
+  <%# Breadcrumb navigation %>
+  <nav class="mb-6 text-sm text-gray-500">
+    <%= link_to '← All Posts', posts_path, class: 'hover:text-indigo-600 transition-colors' %>
+  </nav>
+
+  <%# Post header %>
+  <article>
+    <%# Categories %>
+    <% if @post.categories.any? %>
+      <div class="flex flex-wrap gap-2 mb-4">
+        <% @post.categories.each do |category| %>
+          <span class="text-sm font-medium bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full">
+            <%= category.name %>
+          </span>
+        <% end %>
+      </div>
+    <% end %>
+
+    <h1 class="text-3xl font-bold text-gray-900 mb-4"><%= @post.title %></h1>
+
+    <%# Post meta — author and publication date %>
+    <div class="flex items-center gap-3 text-gray-500 text-sm mb-6 pb-6 border-b border-gray-100">
+      <div class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center flex-shrink-0">
+        <span class="text-white text-xs font-medium"><%= @post.user.name.first.upcase %></span>
+      </div>
+      <div>
+        <span class="font-medium text-gray-700"><%= @post.user.name %></span>
+        <span class="mx-1">·</span>
+        <span><%= @post.published_at&.strftime('%B %d, %Y') %></span>
+      </div>
+    </div>
+
+    <%# Featured image (Wave 7: Active Storage image display)
+      # attached? returns false if no image has been uploaded.
+      # variant() creates a processed version (resized) and caches it.
+      # WHY VARIANT? The original upload might be 4000x3000px (slow to load).
+      # Variant generates a resized copy on first request, cached for subsequent.
+    %>
+    <% if @post.featured_image.attached? %>
+      <div class="mb-8 rounded-xl overflow-hidden">
+        <%= image_tag @post.featured_image.variant(resize_to_limit: [800, 600]),
+                      class: 'w-full h-auto object-cover',
+                      alt: @post.title %>
+      </div>
+    <% end %>
+
+    <%# Post body — simple_format converts \n to <p> and <br> tags %>
+    <div class="prose prose-gray max-w-none text-gray-700 leading-relaxed">
+      <%= simple_format @post.body %>
+    </div>
+  </article>
+
+  <%# Comments section
+    # The div id="comments" is the TARGET for Turbo Stream appends.
+    # When a new comment is created, the Turbo Stream response appends
+    # the new comment HTML inside this div without a full page reload.
+  %>
+  <section class="mt-12">
+    <h2 class="text-xl font-bold text-gray-900 mb-6">
+      Comments (<%= @post.comments.count %>)
+    </h2>
+
+    <%# Comments list — wrapped in turbo_frame_tag for Turbo Stream targeting %>
+    <div id="comments" class="space-y-0 mb-8">
+      <% if @comments.any? %>
+        <%# render @comments uses _comment.html.erb for each comment %>
+        <%= render @comments %>
+      <% else %>
+        <p class="text-gray-400 text-sm py-4">No comments yet. Be the first!</p>
+      <% end %>
+    </div>
+
+    <%# Comment form — allows authenticated users to add a comment %>
+    <%= render 'comments/form', post: @post, comment: @comment %>
+  </section>
+</div>

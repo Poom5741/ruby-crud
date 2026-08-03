@@ -1,0 +1,37 @@
+<%# posts/index.html.erb — Public blog homepage
+  #
+  # @posts: Paginated collection of published Post records (loaded in PostsController#index)
+  # @pagy: Pagy pagination metadata (for rendering page links)
+%>
+<div class="max-w-6xl mx-auto px-4 py-8">
+  <div class="mb-8">
+    <h1 class="text-3xl font-bold text-gray-900">Latest Posts</h1>
+    <p class="text-gray-500 mt-1">Thoughts, tutorials, and insights</p>
+  </div>
+
+  <% if @posts.any? %>
+    <%# Post grid — responsive: 1 col on mobile, 2 on tablet, 3 on desktop %>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <%# `render @posts` uses the _post.html.erb partial for each post.
+        # This is Rails collection rendering — cleaner than @posts.each + render.
+        # Rails infers the partial name from the collection's model class (Post → _post).
+      %>
+      <%= render @posts %>
+    </div>
+
+    <%# Pagination links — rendered by calling series_nav on the @pagy object.
+      # In Pagy v43+, the nav helper is a method on the Pagy::Offset instance,
+      # not a standalone view helper. <%== (raw output) bypasses ERB escaping
+      # because series_nav returns safe HTML markup.
+    %>
+    <% if @pagy.pages > 1 %>
+      <div class="mt-8 flex justify-center">
+        <%== @pagy.series_nav %>
+      </div>
+    <% end %>
+  <% else %>
+    <div class="text-center py-16">
+      <p class="text-gray-400 text-lg">No posts yet. Check back soon!</p>
+    </div>
+  <% end %>
+</div>
