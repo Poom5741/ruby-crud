@@ -54,7 +54,7 @@ gem 'thruster', require: false
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
 # image_processing provides the .variant() method on Active Storage attachments
 # (requires libvips system library, installed in Dockerfile)
-gem 'image_processing', '~> 1.2'
+gem 'image_processing', '~> 2.0'
 
 # ============================================================
 # Authentication (Wave 3)
